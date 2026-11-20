@@ -324,7 +324,7 @@ class Article(models.Model):
         return "https://wheretostartreading.com/articles/{}/".format(self.slug)
 
     def get_absolute_url(self):
-        return reverse("blog.views.article", args=[self.slug])
+        return reverse("article", args=[self.slug])
 
 
 @receiver(post_save)
