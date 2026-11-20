@@ -1,0 +1,6 @@
+[build]
+buildCommand = "python manage.py collectstatic --noinput"
+
+[deploy]
+startCommand = "gunicorn wheretostartreading.wsgi"
+preDeployCommand = "python manage.py migrate"
