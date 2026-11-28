@@ -46,76 +46,103 @@ class AmazonProduct(models.Model):
         indexes = [models.Index(fields=["asin"])]
 
 
-def _get_cached_asin_images(asin: str) -> Optional[Tuple[str, str, Optional[str]]]:
-    """Return (image_url, image_url_2x, title) from DB/cache if fresh enough."""
-    cache_key = f"asin-images:{asin}"
-    cached = cache.get(cache_key)
-    if cached:
-        return cached
-    try:
-        ap = AmazonProduct.objects.filter(asin=asin).first()
-    except Exception:
-        ap = None
-    if ap and ap.image_url:
-        # consider fresh if fetched within 30 days
-        if not ap.last_fetched_at or (
-            timezone.now() - ap.last_fetched_at
-        ).days <= 30:
-            data = (ap.image_url, ap.image_url_2x or ap.image_url, ap.title)
-            cache.set(cache_key, data, 60 * 60)  # 1 hour
-            return data
+IMAGE_REFRESH_DAYS = 30  # refresh a known image this often
+MISS_RETRY_DAYS = 7  # retry an ASIN with no image this often
+_CACHE_MISS = "miss"  # cache sentinel; cache.get() can't distinguish a stored None
+
+
+def _cache_key(asin: str) -> str:
+    return f"asin-images:{asin}"
+
+
+def _row_data(ap: "AmazonProduct") -> Tuple[str, str, Optional[str]]:
+    return (ap.image_url, ap.image_url_2x or ap.image_url, ap.title)
+
+
+def _age_days(ap: "AmazonProduct") -> Optional[int]:
+    if not ap.last_fetched_at:
+        return None
+    return (timezone.now() - ap.last_fetched_at).days
+
+
+def fetch_images(asin: str) -> Optional[dict]:
+    """Ask each image source in turn: PA-API, then Open Library."""
+    from . import amazon_api, openlibrary
+
+    for fetch in (amazon_api.fetch_paapi_images, openlibrary.fetch_openlibrary_images):
+        try:
+            fetched = fetch(asin)
+        except Exception:
+            fetched = None
+        if fetched and fetched.get("image_url"):
+            return fetched
     return None
 
 
 def _store_asin_images(
     asin: str, image_url: Optional[str], image_url_2x: Optional[str], title: Optional[str], status: str
 ) -> Optional[Tuple[str, str, Optional[str]]]:
+    """Record a fetch attempt. A failed fetch (no image_url) never erases a known image."""
     try:
         ap, _ = AmazonProduct.objects.get_or_create(asin=asin)
-        ap.image_url = image_url
-        ap.image_url_2x = image_url_2x
+        if image_url:
+            ap.image_url = image_url
+            ap.image_url_2x = image_url_2x
+            ap.fetch_status = status
+        else:
+            ap.fetch_status = "ok" if ap.image_url else status
         if title:
             ap.title = title
         ap.last_fetched_at = timezone.now()
-        ap.fetch_status = status
         ap.save()
-        if image_url:
-            data = (image_url, image_url_2x or image_url, title)
-            cache.set(f"asin-images:{asin}", data, 60 * 60)
+        if ap.image_url:
+            data = _row_data(ap)
+            cache.set(_cache_key(asin), data, 60 * 60)
             return data
+        cache.set(_cache_key(asin), _CACHE_MISS, 60 * 60)
     except Exception:
         pass
     return None
 
 
 def get_asin_image_urls(asin: str) -> Optional[Tuple[str, str, Optional[str]]]:
-    """Resolve image URLs for an ASIN using DB cache then PA-API; returns (src, src2x, title)."""
-    # 1) Cache/DB
-    cached = _get_cached_asin_images(asin)
+    """Resolve image URLs for an ASIN using cache, then DB, then image sources; returns (src, src2x, title)."""
+    cached = cache.get(_cache_key(asin))
+    if cached == _CACHE_MISS:
+        return None
     if cached:
         return cached
 
-    # 2) Try PA-API fetch
     try:
-        from . import amazon_api
-
-        fetched = amazon_api.fetch_paapi_images(asin)
-        if fetched:
-            return _store_asin_images(
-                asin,
-                fetched.get("image_url"),
-                fetched.get("image_url_2x"),
-                fetched.get("title"),
-                status="ok",
-            )
-        else:
-            # negative cache briefly to avoid hammering on failures
-            cache.set(f"asin-images:{asin}", None, 60 * 5)
-            _store_asin_images(asin, None, None, None, status="miss")
-            return None
+        ap = AmazonProduct.objects.filter(asin=asin).first()
     except Exception:
-        # On any error, do not break page render
-        return None
+        ap = None
+
+    if ap:
+        age = _age_days(ap)
+        limit = IMAGE_REFRESH_DAYS if ap.image_url else MISS_RETRY_DAYS
+        if age is not None and age <= limit:
+            if ap.image_url:
+                data = _row_data(ap)
+                cache.set(_cache_key(asin), data, 60 * 60)
+                return data
+            cache.set(_cache_key(asin), _CACHE_MISS, 60 * 60)
+            return None
+
+    try:
+        fetched = fetch_images(asin)
+    except Exception:
+        fetched = None
+    if fetched:
+        return _store_asin_images(
+            asin,
+            fetched.get("image_url"),
+            fetched.get("image_url_2x"),
+            fetched.get("title"),
+            status="ok",
+        )
+    # Keeps any previously known image and returns it.
+    return _store_asin_images(asin, None, None, None, status="miss")
 
 
 def get_thumbnail(asin, alt, idx=None):

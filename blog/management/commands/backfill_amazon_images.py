@@ -4,12 +4,12 @@ from django.db.models import Q, F
 from django.utils import timezone
 import re
 
-from blog.models import Article, RE_ASIN, get_asin_image_urls, _store_asin_images, AmazonProduct
-from blog import amazon_api
+from blog.models import Article, RE_ASIN, get_asin_image_urls, _store_asin_images, fetch_images, AmazonProduct
+
 
 
 class Command(BaseCommand):
-    help = "Backfill Amazon product images by scanning articles for ASINs and fetching via PA-API"
+    help = "Backfill Amazon product images by scanning articles for ASINs and fetching via PA-API or Open Library"
 
     def add_arguments(self, parser):
         parser.add_argument("--refetch", action="store_true", help="Force refetch even if cached recently")
@@ -52,7 +52,7 @@ class Command(BaseCommand):
             )[:limit]
             for ap in to_fetch:
                 asin = ap.asin
-                fetched = amazon_api.fetch_paapi_images(asin, verbose=verbose)
+                fetched = fetch_images(asin)
                 if fetched:
                     _store_asin_images(
                         asin,
@@ -90,7 +90,7 @@ class Command(BaseCommand):
                     return
 
                 if options.get("refetch"):
-                    fetched = amazon_api.fetch_paapi_images(asin, verbose=verbose)
+                    fetched = fetch_images(asin)
                     if fetched:
                         _store_asin_images(
                             asin,
