@@ -31,14 +31,6 @@
     <p><a href="/all/">All articles</a></p>
   </div>
 
-  <h2>Recently published</h2>
-
-  {% for article in articles_published %}
-    {% include 'home_article.html' with article=article %}
-  {% endfor %}
-
-  <h2>All others, by recently updated</h2>
-
   {% for article in articles_modified %}
     {% include 'home_article.html' with article=article %}
   {% endfor %}

@@ -19,19 +19,13 @@ def home(request):
         .all()
     )
 
-    all = articles
-
-    articles_published = articles[:5]
-    articles = articles[5:]
-
     articles_modified = sorted(articles, key=lambda x: x.modified_at, reverse=True)
 
     return render(
         request,
         "home.html",
         {
-            "articles": all,
-            "articles_published": articles_published,
+            "articles": articles,
             "articles_modified": articles_modified,
         },
     )
