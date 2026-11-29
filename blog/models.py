@@ -297,7 +297,6 @@ class Article(models.Model):
     modified_at = models.DateTimeField(auto_now=True)
     published_at = models.DateTimeField(null=True, blank=True)
     history = HistoricalRecords()
-    featured = models.BooleanField(default=False)
 
     markup = models.CharField(
         max_length=10,
