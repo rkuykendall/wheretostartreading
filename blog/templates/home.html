@@ -31,12 +31,6 @@
     <p><a href="/all/">All articles</a></p>
   </div>
 
-  <h2>Featured articles</h2>
-
-  {% for article in articles_popular %}
-    {% include 'home_article.html' with article=article %}
-  {% endfor %}
-
   <h2>Recently published</h2>
 
   {% for article in articles_published %}

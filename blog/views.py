@@ -21,9 +21,6 @@ def home(request):
 
     all = articles
 
-    articles_popular = [a for a in articles if a.featured]
-    articles = [a for a in articles if not a.featured]
-
     articles_published = articles[:5]
     articles = articles[5:]
 
@@ -34,7 +31,6 @@ def home(request):
         "home.html",
         {
             "articles": all,
-            "articles_popular": articles_popular,
             "articles_published": articles_published,
             "articles_modified": articles_modified,
         },
