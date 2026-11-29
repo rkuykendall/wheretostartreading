@@ -1,3 +1,4 @@
+import html
 import re
 import markdown
 from typing import Optional, Tuple
@@ -171,12 +172,18 @@ def get_thumbnail(asin, alt, idx=None):
                         alt=alt_text,
                 )
 
-        # Fallback: render link-only card without image
+        # Fallback: a cover-sized placeholder showing the book's full title
+        try:
+                title = AmazonProduct.objects.filter(asin=asin).values_list("title", flat=True).first()
+        except Exception:
+                title = None
+        alt = alt or title or "Amazon product"
         return """
         <a href="{url}" title="{alt}">
         <div class="card card-amazon" style="width: 10rem;">
-            <div class="blocked-wrapper">
-                <p class="blocked-message">Image unavailable</p>
+            <div class="cover-placeholder">
+                <span class="cover-placeholder-title">{title}</span>
+                <span class="cover-placeholder-cta">View on Amazon</span>
             </div>
             <div class="card-asin">{asin_formatted}{alt}</div>
         </div>
@@ -184,7 +191,8 @@ def get_thumbnail(asin, alt, idx=None):
                 """.format(
                 asin_formatted=asin_formatted,
                 url=asin_to_url(asin),
-                alt=alt or "Amazon product",
+                alt=html.escape(alt),
+                title=html.escape(title or alt),
         )
 
 

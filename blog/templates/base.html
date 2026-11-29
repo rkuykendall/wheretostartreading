@@ -20,6 +20,40 @@
             .blocked-wrapper {
                 min-height: 150px;
             }
+
+            .cover-placeholder {
+                height: 250px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                padding: 18px 14px 14px;
+                outline: 2px solid #0090FF;
+                background: linear-gradient(160deg, #1c2a3d 0%, #0b1622 100%);
+                color: #fff;
+                text-align: center;
+                overflow: hidden;
+            }
+
+            .cover-placeholder-title {
+                font-family: 'Noto Serif', serif;
+                font-size: 17px;
+                line-height: 1.3;
+                display: -webkit-box;
+                -webkit-line-clamp: 7;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+            }
+
+            .cover-placeholder-cta {
+                font-size: 12px;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: #7cc4ff;
+            }
+
+            a:hover .cover-placeholder-cta {
+                text-decoration: underline;
+            }
         </style>
         <script>
           (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
