@@ -3,7 +3,7 @@ from django.utils import timezone
 from django.urls import include, re_path
 from django.contrib import admin
 from django.contrib.sitemaps.views import sitemap
-from django.contrib.sitemaps import GenericSitemap, Sitemap
+from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 from django.http import HttpResponse
 
@@ -21,14 +21,20 @@ class HomepageSitemap(Sitemap):
         return reverse(item)
 
 
+class ArticleSitemap(Sitemap):
+    priority = 0.6
+
+    def items(self):
+        # Evaluated per request, so articles published after the last
+        # deploy are listed without a restart.
+        return Article.objects.filter(published_at__lte=timezone.now())
+
+    def lastmod(self, article):
+        return article.modified_at
+
+
 sitemaps = {
-    "blog": GenericSitemap(
-        {
-            "queryset": Article.objects.filter(published_at__lte=timezone.now()),
-            "date_field": "modified_at",
-        },
-        priority=0.6,
-    ),
+    "blog": ArticleSitemap,
     "homepage": HomepageSitemap,
 }
 

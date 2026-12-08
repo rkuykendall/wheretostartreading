@@ -28,6 +28,7 @@
   <meta content="{{article.image}}" property="og:image">
   <meta name="twitter:image" content="{{article.image}}">
 {% endif %}
+<script type="application/ld+json">{{ article.structured_data_json }}</script>
 {% endblock %}
 
 {% block content %}
@@ -88,7 +89,7 @@
 {% for related in article.related %}
   <div class="col-md-2">
     <a class="related_article" href="{% url 'article' slug=related.slug %}">
-      <img src="{{ related.image }}" alt="{{ related.title }}" />
+      <img src="{{ related.image }}" alt="{{ related.title }}" loading="lazy" decoding="async" />
       {{ related.title_short }}
     </a>
   </div>

@@ -1,4 +1,5 @@
 import html
+import json
 import re
 import markdown
 from typing import Optional, Tuple
@@ -9,6 +10,7 @@ from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
+from django.utils.safestring import mark_safe
 
 from simple_history.models import HistoricalRecords
 
@@ -159,7 +161,7 @@ def get_thumbnail(asin, alt, idx=None):
         <div class="card card-amazon" style="width: 10rem;">
             <div class="blocked-wrapper">
                 <p class="blocked-message">Amazon cover images may be blocked by Ad Block</p>
-                <img class="card-img-top" src="{src}" data-2x="{src2x}" alt="{alt}" />
+                <img class="card-img-top" src="{src}" data-2x="{src2x}" alt="{alt}" loading="lazy" decoding="async" />
             </div>
             <div class="card-asin">{asin_formatted}{alt}</div>
         </div>
@@ -354,6 +356,54 @@ class Article(models.Model):
         )[:num]
 
     @property
+    def structured_data(self):
+        """schema.org Article + breadcrumb, built only from existing fields."""
+        article = {
+            "@type": "Article",
+            "headline": self.title,
+            "url": self.canonical_url,
+            "mainEntityOfPage": self.canonical_url,
+            "dateModified": self.modified_at.isoformat(),
+            "author": {"@type": "Person", "name": "Robert Kuykendall"},
+            "publisher": {
+                "@type": "Organization",
+                "name": "Where to Start Reading",
+                "url": "https://wheretostartreading.com/",
+            },
+        }
+        if self.published_at:
+            article["datePublished"] = self.published_at.isoformat()
+        if self.description:
+            article["description"] = self.description
+        if self.image:
+            article["image"] = self.image
+        breadcrumb = {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {
+                    "@type": "ListItem",
+                    "position": 1,
+                    "name": "Where to Start Reading",
+                    "item": "https://wheretostartreading.com/",
+                },
+                {
+                    "@type": "ListItem",
+                    "position": 2,
+                    "name": self.title_short or self.title,
+                    "item": self.canonical_url,
+                },
+            ],
+        }
+        return {"@context": "https://schema.org", "@graph": [article, breadcrumb]}
+
+    @property
+    def structured_data_json(self):
+        # Escape <, > and & so article text can never close the script tag.
+        data = json.dumps(self.structured_data)
+        data = data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+        return mark_safe(data)
+
+    @property
     def canonical_url(self):
         return "https://wheretostartreading.com/articles/{}/".format(self.slug)
 
@@ -361,9 +411,11 @@ class Article(models.Model):
         return reverse("article", args=[self.slug])
 
 
-@receiver(post_save)
-def post_model_save(sender, instance, **kwargs):
+@receiver(post_save, sender=Article)
+def post_article_save(sender, instance, **kwargs):
     """
-    Clear cache when any kind of Model is saved
+    Clear the page cache when an article is saved. Cover lookups save
+    AmazonProduct rows while pages render, so clearing on every model save
+    wiped the whole cache during ordinary traffic.
     """
     cache.clear()
