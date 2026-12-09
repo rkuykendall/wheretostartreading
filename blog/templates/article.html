@@ -84,17 +84,6 @@
   {% endfor %}
 </div>
 </div>
-<div class="row d-md-none">
-<div class="col-md-1"></div>
-{% for related in article.related %}
-  <div class="col-md-2">
-    <a class="related_article" href="{% url 'article' slug=related.slug %}">
-      <img src="{{ related.image }}" alt="{{ related.title }}" loading="lazy" decoding="async" />
-      {{ related.title_short }}
-    </a>
-  </div>
-{% endfor %}
-</div>
 </div>
 
 <div class="disqus_wrapper">

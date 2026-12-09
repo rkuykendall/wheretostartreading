@@ -348,14 +348,6 @@ class Article(models.Model):
         return content
 
     @property
-    def related(self, num=4):
-        return list(
-            Article.objects.filter(published_at__lte=timezone.now())
-            .exclude(id=self.id)
-            .order_by("?")
-        )[:num]
-
-    @property
     def structured_data(self):
         """schema.org Article + breadcrumb, built only from existing fields."""
         article = {
