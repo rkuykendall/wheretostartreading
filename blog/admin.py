@@ -2,10 +2,12 @@ from django.contrib import admin
 from django.forms import Textarea
 from django.db import models
 
+from simple_history.admin import SimpleHistoryAdmin
+
 from .models import Article, AmazonProduct
 
 
-class ArticleAdmin(admin.ModelAdmin):
+class ArticleAdmin(SimpleHistoryAdmin):
     list_display = (
         "title",
         "title_short",
